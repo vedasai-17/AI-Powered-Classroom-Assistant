@@ -20,13 +20,17 @@ tokenizer = AutoTokenizer.from_pretrained(TOKENIZER_DIR)
 model = OVModelForCausalLM.from_pretrained(MODEL_DIR, device="CPU")
 print("✅ Model loaded!")
 
-def generate_response(prompt):
+# Same prompt format that tuning.py used for fine-tuning.
+PROMPT_TEMPLATE = "### Instruction:\n{instruction}\n\n### Response:\n"
+
+def generate_response(question):
+    prompt = PROMPT_TEMPLATE.format(instruction=question)
     inputs = tokenizer(prompt, return_tensors="pt")
     streamer = TextIteratorStreamer(tokenizer, skip_prompt=True, skip_special_tokens=True)
     
     generation_kwargs = dict(
         **inputs,
-        max_new_tokens=1000,
+        max_new_tokens=256,
         do_sample=True,
         top_p=0.95,
         temperature=0.7,

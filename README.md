@@ -1,137 +1,54 @@
-# AI-Powered-Classroom-Assistant
-This project presents an AI-powered educational assistant built using the OpenVINO™ Toolkit and a Phi-2 language model quantized to INT4 precision. The model is fine-tuned for answering student-specific educational queries, offering fast and optimized performance on Intel hardware (CPU/Iris Xe GPU).
+# AI-Powered Classroom Assistant
 
+An educational question-answering assistant built on Microsoft's **Phi-2** small language model, fine-tuned with **LoRA**, compressed with **NNCF** (INT8 and INT4) and run on Intel CPUs with the **OpenVINO™** toolkit. A Streamlit app provides the chat UI.
 
+![Workflow](AI%20assistant.gif)
 
-Features:
+## Pipeline
 
+| Step | Script | What it does |
+|------|--------|--------------|
+| 1 | `tuning.py` | LoRA fine-tuning of Phi-2 on the educational Q&A pairs in `tuning_data.json`. Adapters are merged into the base model → `phi2_finetuned/` |
+| 2 | `convert_to_openvino.py` | Exports to OpenVINO IR, then NNCF **INT8** weight compression and NNCF **INT4** weight compression → `phi2_openvino/` (used by the app) |
+| 3 (optional) | `qat_lora.py` | NNCF **quantization-aware training** (INT4 + absorbable LoRA, knowledge distillation). Needs a CUDA GPU |
+| 4 | `inference_engine.py` | Loads the OpenVINO model and streams answers |
+| 5 | `app.py` | Streamlit UI that calls `inference_engine.py` |
 
-->Based on Phi-2 language model (by Microsoft).
+Steps 1 and 2 are the default path. Step 3 is an alternative to the post-training INT4 compression in step 2.
 
+## Setup
 
-->Optimized using INT4 quantization for fast inference.
+Python 3.11 or newer is required.
 
+```bash
+python -m venv venv
+venv\Scripts\activate            # Windows   (Linux/macOS: source venv/bin/activate)
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+```
 
-->Fine-tuned with 30 educational prompts (JSON format).
+## Run
 
+```bash
+python tuning.py                 # 1. fine-tune with LoRA  (downloads microsoft/phi-2, ~5 GB)
+python convert_to_openvino.py    # 2. convert + INT8 / INT4 compression
+streamlit run app.py             # 4-5. launch the assistant
+```
 
-->Deployable on Windows with CPU/GPU.
+Useful options:
 
+- `python tuning.py --epochs 5 --rank 32` – training length and LoRA rank
+- `python convert_to_openvino.py --int4_group_size 64` – INT4 group size
+- `PHI2_MODEL_DIR` environment variable – use a model folder other than `phi2_openvino/`
 
-->Accepts text queries and generates accurate answers.
+Fine-tuning Phi-2 on CPU needs roughly 8–12 GB of free RAM; a GPU makes it much faster.
 
+## Files
 
-IMPLEMENTATION:
+- `tuning_data.json` – 30 educational instruction/response pairs used for fine-tuning
+- `AI assistant.gif` – workflow demo
 
+## Notes
 
-To implement the project,
-
-
-->Make sure to download python(3.10+ recommended).
-
-
-create a python environment in a folder to store all the project's data.
-
-In bash:
-
-
-python -m venv openvino_env
-source openvino_env/bin/activate  # Linux
-openvino_env\Scripts\activate     # Windows
-
-
-->The above commands creates a python environment.
-
-
-->Download all the required tools from requirements.txt through bash inside the environment.
-
-
--> Download Microsoft phi-2 model from hugghing face.
-
-
-huggingface link: https://huggingface.co/microsoft/phi-2/tree/main.
-
-
-
-->make sure to download the the following files for proper implementation of model:
-
-
-model-00001-of-00002.safetensors,
-model-00002-of-00002.safetensors,
-model.safetensors.index.json,
-special_tokens_map.json,
-tokenizer.json,
-tokenizer_config.json,
-vocab.json,
-config.json,
-generation_config.json,
-merges.txt,
-added_tokens.json.
-
-
-->After downloading the model, fine tuning it to give outputs to educational queries is the next step.
-
-
-->Run tuning.py to fine tune the model.
-
-
-->For inferencing, the safetensors model that we tuned should be converted into CPU supported format with the help of Intel openvino toolkit.
-
-
-->In this process, the safetensors file gets converted to ONNX model which after gets converted to openvino format i.e, an XML and bin file of the models.
-
-
-->Run phi2_convert_to_onnx.py to convert the safetensors model to onnx model which is suitable for further conversion.
-
-
-->Run the following command in command prompt to convert the onnx model to xml and bin file using model optimizer.
- 
-  
-  mo --input_model onnx_phi2/model.onnx --output_dir phi2_openvino --data_type FP32.
-
-
--> This converts the model into an xml and bin file of 32 bit.
-
-
--> Using a 32 bit model for inference may become challenging for low end PC's.
-
-
-->To compress the model from 32 bit to INT8, use NNCF(Neural Network Compression Framework).
-
-
-->Run calibrate.py, It calibrates the model with some spectific data to compress the model with a verhy minimal accuracy loss.
-
-
-->INT8 can be further optimized to INT4 for better speeds and minimal loss(if needed).
-
-
-->Run inference_engine.py to check if the model is working perfectly.
-
-
-->After running the inference_engine.py successfully, Run app.py that launches UI for the built model.
-
-
-->app.py internally calls inference_engine.py for inferencing the model.
-
-
-->This completes the implementation of AI assistant that can be useful for classroom based appliactions.
-
-
-->AI assistant.gif in the repository shows the workflow of the model.
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+- The training set is small (30 examples), so the fine-tuning mainly teaches the answer style. Add more data to `tuning_data.json` for broader coverage.
+- Model weights are not stored in the repo (see `.gitignore`); they are generated by the scripts above.

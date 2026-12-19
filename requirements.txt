@@ -1,13 +1,21 @@
-openvino==2024.1.0
-openvino-dev==2024.1.0
-openvino-tokenizers==2024.1.0.0
-optimum==1.23.3
-optimum-intel==1.21.0
-transformers==4.38.2
-tokenizers==0.15.2
-nncf==2.13.0
-onnx==1.17.0
-onnxruntime==1.19.2
-streamlit==1.40.1
-numpy==1.24.4
-sentencepiece==0.2.0
+# Python 3.11 or newer is required (recent NNCF / OpenVINO releases).
+# Install PyTorch first. CPU-only build (smaller download):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.1
+
+# Fine-tuning (tuning.py)
+transformers>=4.51
+peft>=0.12
+accelerate
+
+# OpenVINO export + NNCF compression (convert_to_openvino.py) and inference
+optimum-intel>=2.4
+openvino>=2026.0
+openvino-tokenizers>=2026.0
+nncf>=3.3
+
+# Web UI
+streamlit
+
+# Only for qat_lora.py (needs a CUDA GPU)
+datasets
