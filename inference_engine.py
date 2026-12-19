@@ -1,12 +1,18 @@
 # inference_engine.py
 
+import os
 import torch
+from pathlib import Path
 from threading import Thread
 from transformers import AutoTokenizer, TextIteratorStreamer
 from optimum.intel.openvino import OVModelForCausalLM
 
-MODEL_DIR = r"C:\Users\B-ECE-312-21\phi2_openvino"
-TOKENIZER_DIR = r"C:\Users\B-ECE-312-21\phi2_openvino"
+# Model folder: set the PHI2_MODEL_DIR environment variable to override.
+# Default is a "phi2_openvino" folder next to this script.
+MODEL_DIR = os.environ.get(
+    "PHI2_MODEL_DIR", str(Path(__file__).resolve().parent / "phi2_openvino")
+)
+TOKENIZER_DIR = MODEL_DIR
 
 # ✅ Load model and tokenizer at the top level
 print("🔁 Loading model...")
