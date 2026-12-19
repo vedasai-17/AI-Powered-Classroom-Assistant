@@ -4,6 +4,15 @@ An educational question-answering assistant built on Microsoft's **Phi-2** small
 
 ![Workflow](AI%20assistant.gif)
 
+## Highlights
+
+- Built an AI-powered educational assistant on Microsoft's **Phi-2** small language model, optimized for low-latency inference on Intel CPUs with **OpenVINO**.
+- Fine-tuned Phi-2 on educational question-answer data with **LoRA** (low-rank adapters, merged back into the model after training).
+- Applied **NNCF INT8** weight compression to reduce memory use and speed up inference.
+- Applied **NNCF INT4** weight compression for a smaller, faster OpenVINO model.
+- Added an optional **quantization-aware training (QAT)** script that uses NNCF with absorbable LoRA adapters and knowledge distillation (needs a GPU).
+- Built a **Streamlit** chat UI with streamed answers.
+
 ## Pipeline
 
 | Step | Script | What it does |
