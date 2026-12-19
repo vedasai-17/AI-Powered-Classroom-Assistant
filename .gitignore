@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# Virtual environments
+venv/
+.venv/
+env/
+openvino_env/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+credentials*.json
+
+# Model files (download from Hugging Face instead)
+*.safetensors
+*.onnx
+*.bin
+onnx_phi2/
+phi2_openvino/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
