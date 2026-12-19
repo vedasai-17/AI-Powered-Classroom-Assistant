@@ -120,7 +120,6 @@ added_tokens.json.
 ->AI assistant.gif in the repository shows the workflow of the model.
 
 
-->A dedicated presentation is attached to the repository for clear understanding of workflow. 
 
 
 
