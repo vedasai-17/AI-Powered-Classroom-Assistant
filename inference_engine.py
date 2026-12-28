@@ -23,6 +23,11 @@ print("✅ Model loaded!")
 # Same prompt format that tuning.py used for fine-tuning.
 PROMPT_TEMPLATE = "### Instruction:\n{instruction}\n\n### Response:\n"
 
+# After its answer the model may start a new "### Instruction" block (sometimes
+# written "## Instruction"). Stop there.
+STOP_TEXT = "\n##"
+
+
 def generate_response(question):
     prompt = PROMPT_TEMPLATE.format(instruction=question)
     inputs = tokenizer(prompt, return_tensors="pt")
@@ -34,11 +39,30 @@ def generate_response(question):
         do_sample=True,
         top_p=0.95,
         temperature=0.7,
-        streamer=streamer
+        streamer=streamer,
+        stop_strings=[STOP_TEXT],
+        tokenizer=tokenizer,
     )
 
     thread = Thread(target=model.generate, kwargs=generation_kwargs)
     thread.start()
 
-    for token in streamer:
-        yield token
+    yield from cut_at_stop(streamer)
+
+
+def cut_at_stop(pieces, stop=STOP_TEXT):
+    """Yield streamed text up to the stop text, which may be split across pieces."""
+    pending = ""
+    for piece in pieces:
+        pending += piece
+        if stop in pending:
+            yield pending.split(stop, 1)[0].rstrip()
+            return
+        # Hold back an ending that could be the beginning of the stop text.
+        keep = next((n for n in range(len(stop) - 1, 0, -1) if pending.endswith(stop[:n])), 0)
+        ready = pending[: len(pending) - keep]
+        pending = pending[len(pending) - keep :]
+        if ready:
+            yield ready
+    if pending:
+        yield pending
