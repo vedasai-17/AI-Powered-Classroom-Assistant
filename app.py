@@ -2,7 +2,7 @@ import streamlit as st
 from inference_engine import generate_response  
 
 st.set_page_config(page_title="AI Assistant", layout="wide")
-st.title("🧠 Classroom AI Assistant - By Team Chimera")
+st.title("🧠 Classroom AI Assistant")
 st.write("Ask me any academic question!")
 
 user_input = st.text_input("Enter your question here:", key="user_input")
