@@ -1,3 +1,5 @@
+from contextlib import closing
+
 import streamlit as st
 from inference_engine import generate_response  
 
@@ -5,15 +7,33 @@ st.set_page_config(page_title="AI Assistant", layout="wide")
 st.title("🧠 Classroom AI Assistant")
 st.write("Ask me any academic question!")
 
-user_input = st.text_input("Enter your question here:", key="user_input")
+# Streamlit reruns this file on every question, so the chat is kept in
+# session_state. It is cleared when the page is refreshed.
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+user_input = st.chat_input("Enter your question here")
 
 if user_input:
-    st.markdown("**Assistant:**")
-    response_placeholder = st.empty()
-    full_response = ""
+    st.session_state.messages.append({"role": "user", "content": user_input})
+    with st.chat_message("user"):
+        st.markdown(user_input)
 
-    for token in generate_response(user_input):
-        full_response += token
-        response_placeholder.markdown(full_response + "▌")
+    # Saved while it is written, so a new question does not lose a partial answer.
+    answer = {"role": "assistant", "content": ""}
+    st.session_state.messages.append(answer)
 
-    response_placeholder.markdown(full_response)
+    with st.chat_message("assistant"):
+        response_placeholder = st.empty()
+
+        # closing() stops the model if a new question interrupts this answer.
+        with closing(generate_response(user_input)) as tokens:
+            for token in tokens:
+                answer["content"] += token
+                response_placeholder.markdown(answer["content"] + "▌")
+
+        response_placeholder.markdown(answer["content"])
