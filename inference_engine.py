@@ -23,19 +23,30 @@ print("✅ Model loaded!")
 # Same prompt format that tuning.py used for fine-tuning.
 PROMPT_TEMPLATE = "### Instruction:\n{instruction}\n\n### Response:\n"
 
+# Added to every question, because the model answers in 2-3 sentences otherwise.
+DETAIL_REQUEST = (
+    "Give a detailed answer for a student: first a short definition, then at "
+    "least five key points with an explanation of each, then a simple example."
+)
+
+# Longest answer, in tokens (about 450 words).
+MAX_NEW_TOKENS = 600
+
 # After its answer the model may start a new "### Instruction" block (sometimes
 # written "## Instruction"). Stop there.
 STOP_TEXT = "\n##"
 
 
 def generate_response(question):
-    prompt = PROMPT_TEMPLATE.format(instruction=question)
+    prompt = PROMPT_TEMPLATE.format(
+        instruction=f"{question}\n\n{DETAIL_REQUEST}"
+    )
     inputs = tokenizer(prompt, return_tensors="pt")
     streamer = TextIteratorStreamer(tokenizer, skip_prompt=True, skip_special_tokens=True)
     
     generation_kwargs = dict(
         **inputs,
-        max_new_tokens=256,
+        max_new_tokens=MAX_NEW_TOKENS,
         do_sample=True,
         top_p=0.95,
         temperature=0.7,
