@@ -8,7 +8,20 @@ from threading import Event, Thread
 from transformers import AutoTokenizer, StoppingCriteriaList, TextIteratorStreamer
 from optimum.intel.openvino import OVModelForCausalLM
 
+from basic_facts import answer_basic_fact
 from current_facts import answer_current_fact
+from formula_notes import find_formula_note
+from maths_solver import solve_maths
+from number_words import answer_number_in_words
+from subject_prompts import (
+    COMPARE_SAMPLE,
+    DIRECT_SAMPLE,
+    GENERAL_SAMPLE,
+    LIST_SAMPLE,
+    WORD_PROBLEM,
+    build_subject_prompt,
+    find_sample,
+)
 
 # Model folder: set the PHI2_MODEL_DIR environment variable to override.
 # Default is a "phi2_openvino" folder next to this script.
@@ -25,17 +38,6 @@ print("✅ Model loaded!")
 
 # Same prompt format that tuning.py used for fine-tuning.
 PROMPT_TEMPLATE = "### Instruction:\n{instruction}\n\n### Response:\n"
-
-# Added to questions that need explaining, because the model answers in 2-3
-# sentences otherwise.
-DETAIL_REQUEST = (
-    "Give a detailed answer for a student as a numbered list: first a short "
-    "definition, then five key points with an explanation of each, then a "
-    "simple example."
-)
-
-# The answer is started for the model, so it does not skip the list.
-ANSWER_START = "1. **Definition:**"
 
 # Questions with a short answer, such as "Who invented the telephone?".
 FACT_QUESTION = re.compile(
@@ -66,8 +68,24 @@ TABLE_MAX_NEW_TOKENS = 800
 TABLES_LONG_ENOUGH = 1600
 TABLE_END = re.compile(r"\| *\n *\n")
 
+# The app shows a checked note, and the model continues with a simple explanation.
+NOTE_PROMPT = "Question: {question}\n\nSolution:\n{note}\n\n**In simple words:**"
+NOTE_MAX_NEW_TOKENS = 150
+
 SHORT_REQUEST = "Give only the direct answer in one short sentence."
 SHORT_MAX_NEW_TOKENS = 80
+DIRECT_MAX_NEW_TOKENS = 150
+
+GREETING = re.compile(r"^\W*(?:hi+|hello|hey|good (?:morning|afternoon|evening))\W*$", re.IGNORECASE)
+GREETING_REPLY = "Hello! Ask me any school question, for example: *Explain photosynthesis*."
+
+# Phi-2 knows mainly English, and its translations are wrong.
+OTHER_LANGUAGE = re.compile(
+    r"\btranslate\b|\b(?:in|into|to) (?:hindi|telugu|tamil|kannada|malayalam|marathi|bengali|"
+    r"gujarati|punjabi|urdu|sanskrit|french|spanish|german)\b",
+    re.IGNORECASE,
+)
+ENGLISH_ONLY_REPLY = "Sorry, I can answer only in English. I cannot translate correctly."
 
 # Facts that change with time. The model is offline and cannot look them up.
 CHANGES_WITH_TIME = re.compile(
@@ -84,14 +102,24 @@ OLD_FACTS_NOTE = (
 # line, so it is not cut off in the middle of a sentence.
 LONG_ENOUGH = 1500
 
+# A list ends sooner (about 8 items), because later items are often wrong.
+LIST_LONG_ENOUGH = 450
+
+# Above 1.0 the model avoids words it already used, so it does not repeat a line
+# again and again. Not used for maths and science, where symbols must repeat.
+REPETITION_PENALTY = 1.1
+
 # Longest answer, in tokens, if no line ends before that.
-MAX_NEW_TOKENS = 500
+MAX_NEW_TOKENS = 650
+
+# The last line of a comparison, up to its line end.
+SUMMARY_LINE = re.compile(r"In short:[^\n]*(?=\n)")
 
 # After its answer the model may make up a new "### Instruction" block or some
 # exercises. Stop there, but keep normal headings in an answer.
 NEW_BLOCK = re.compile(
     r"\n(#+[^\n]*\b(instructions?|response|input|questions?|exercises?|use ?cases?)\b"
-    r"|[\w *-]{0,40}\bexercises?\b[ *]*:)",
+    r"|[\w *-]{0,40}\b(exercises?|questions?)\b[ *\d]*:)",
     re.IGNORECASE,
 )
 # The end of the text so far, if it could still become a new block.
@@ -99,26 +127,58 @@ MAYBE_NEW_BLOCK = re.compile(r"\n(#[^\n]*|[\w *-]{0,50})$")
 
 
 def wants_short_answer(question):
-    return bool(FACT_QUESTION.search(question)) and not WANTS_DETAIL.search(question)
+    needs_more = WANTS_DETAIL.search(question) or WORD_PROBLEM.search(question)
+    return bool(FACT_QUESTION.search(question)) and not needs_more
 
 
 def generate_response(question):
-    known_answer = answer_current_fact(question)
+    if GREETING.search(question):
+        yield GREETING_REPLY
+        return
+
+    if OTHER_LANGUAGE.search(question):
+        yield ENGLISH_ONLY_REPLY
+        return
+
+    known_answer = (
+        answer_basic_fact(question)
+        or answer_number_in_words(question)
+        or solve_maths(question)
+        or answer_current_fact(question)
+    )
     if known_answer:
         yield known_answer
         return
 
+    answer_start = ""
+    long_enough = LONG_ENOUGH
+    sample = None
+    repetition_penalty = 1.0
     table = WANTS_TABLE.search(question)
     short = not table and wants_short_answer(question)
+    note = None if table or short else find_formula_note(question)
     if table:
         many = table.group().lower() == "tables"
         request = MANY_TABLES_REQUEST if many else ONE_TABLE_REQUEST
-        answer_start, max_new_tokens = "", TABLE_MAX_NEW_TOKENS
+        prompt = PROMPT_TEMPLATE.format(instruction=f"{question}\n\n{request}")
+        max_new_tokens = TABLE_MAX_NEW_TOKENS
     elif short:
-        request, answer_start, max_new_tokens = SHORT_REQUEST, "", SHORT_MAX_NEW_TOKENS
+        prompt = PROMPT_TEMPLATE.format(instruction=f"{question}\n\n{SHORT_REQUEST}")
+        max_new_tokens = SHORT_MAX_NEW_TOKENS
+    elif note:
+        prompt = NOTE_PROMPT.format(question=question, note=note)
+        answer_start = f"{note}\n\n**In simple words:**\n"
+        max_new_tokens = NOTE_MAX_NEW_TOKENS
     else:
-        request, answer_start, max_new_tokens = DETAIL_REQUEST, ANSWER_START, MAX_NEW_TOKENS
-    prompt = PROMPT_TEMPLATE.format(instruction=f"{question}\n\n{request}") + answer_start
+        prompt, answer_start = build_subject_prompt(question)
+        max_new_tokens = MAX_NEW_TOKENS
+        sample = find_sample(question)
+        if sample is DIRECT_SAMPLE:
+            max_new_tokens = DIRECT_MAX_NEW_TOKENS
+        if sample is LIST_SAMPLE:
+            long_enough = LIST_LONG_ENOUGH
+        if sample in (LIST_SAMPLE, GENERAL_SAMPLE):
+            repetition_penalty = REPETITION_PENALTY
     inputs = tokenizer(prompt, return_tensors="pt")
     streamer = TextIteratorStreamer(tokenizer, skip_prompt=True, skip_special_tokens=True)
     
@@ -130,15 +190,11 @@ def generate_response(question):
     generation_kwargs = dict(
         **inputs,
         max_new_tokens=max_new_tokens,
+        do_sample=False,  # always take the most likely word, to avoid made-up facts
+        repetition_penalty=repetition_penalty,
         streamer=streamer,
         stopping_criteria=StoppingCriteriaList([is_cancelled]),
     )
-
-    if short or table:
-        # A fact or a table has one right answer, so always take the most likely word.
-        generation_kwargs.update(do_sample=False)
-    else:
-        generation_kwargs.update(do_sample=True, top_p=0.95, temperature=0.7)
 
     thread = Thread(target=model.generate, kwargs=generation_kwargs)
     thread.start()
@@ -147,11 +203,15 @@ def generate_response(question):
         yield answer_start
         pieces = cut_at_stop(streamer)
         if short:
-            yield first_line(pieces)
+            yield first_part(pieces, end="\n")
+        elif note or sample is DIRECT_SAMPLE:
+            yield first_part(pieces, end="\n\n")
         elif table:
             yield from end_with_table(pieces)
+        elif sample is COMPARE_SAMPLE:
+            yield from end_with_line(end_with_summary(pieces), long_enough)
         else:
-            yield from end_with_line(pieces)
+            yield from end_with_line(pieces, long_enough)
         if CHANGES_WITH_TIME.search(question):
             yield OLD_FACTS_NOTE
     finally:
@@ -160,14 +220,16 @@ def generate_response(question):
         thread.join()
 
 
-def first_line(pieces):
-    """Return the first line that has text."""
+def first_part(pieces, end):
+    """Return the text before the first `end`, for example the first line."""
     text = ""
     for piece in pieces:
         text = (text + piece).lstrip()
-        if "\n" in text:
+        if end in text:
             break
-    return text.split("\n", 1)[0].rstrip()
+    text = text.split(end, 1)[0].rstrip()
+    # "** 206**" would not be shown in bold, so remove the space inside the stars.
+    return re.sub(r"\*\*(.+?)\*\*", lambda bold: f"**{bold[1].strip()}**", text)
 
 
 def end_with_line(pieces, long_enough=LONG_ENOUGH):
@@ -178,6 +240,19 @@ def end_with_line(pieces, long_enough=LONG_ENOUGH):
             yield piece.split("\n", 1)[0]
             return
         length += len(piece)
+        yield piece
+
+
+def end_with_summary(pieces):
+    """Yield text and stop after the "In short:" line, the last part of a comparison."""
+    text = ""
+    for piece in pieces:
+        shown = len(text)
+        text += piece
+        summary_end = SUMMARY_LINE.search(text)
+        if summary_end:
+            yield text[shown : summary_end.end()]
+            return
         yield piece
 
 
