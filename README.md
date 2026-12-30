@@ -12,6 +12,7 @@ An educational question-answering assistant built on Microsoft's **Phi-2** small
 - Applied **NNCF INT4** weight compression for a smaller, faster OpenVINO model.
 - Added an optional **quantization-aware training (QAT)** script that uses NNCF with absorbable LoRA adapters and knowledge distillation (needs a GPU).
 - Built a **Streamlit** chat UI with streamed answers.
+- Gives **short answers** to fact questions and detailed ones to "explain" questions.
 - Added a **child-safety check** that blocks harmful questions before they reach the model and checks the answer while it is written.
 
 ## Pipeline
@@ -22,6 +23,7 @@ An educational question-answering assistant built on Microsoft's **Phi-2** small
 | 2 | `convert_to_openvino.py` | Exports to OpenVINO IR, then NNCF **INT8** weight compression and NNCF **INT4** weight compression → `phi2_openvino/` (used by the app) |
 | 3 (optional) | `qat_lora.py` | NNCF **quantization-aware training** (INT4 + absorbable LoRA, knowledge distillation). Needs a CUDA GPU |
 | 4 | `inference_engine.py` | Loads the OpenVINO model and streams answers |
+| 4a | `current_facts.py` | Answers who holds a post now (President, Prime Minister), because the offline model gets these wrong. Update it by hand |
 | 5 | `safety.py` | Blocks questions and answers about violence, weapons, drugs, crime and sexual content. Shows helplines for self-harm or abuse |
 | 6 | `app.py` | Streamlit UI that calls `safety.py` and `inference_engine.py` |
 
