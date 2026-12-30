@@ -2,8 +2,8 @@
 
 import unittest
 
-from formula_notes import find_formula_note
-from subject_prompts import (
+from assistant.formula_notes import find_formula_note
+from assistant.subject_prompts import (
     CHEMISTRY_SAMPLE,
     COMPARE_SAMPLE,
     DIRECT_SAMPLE,

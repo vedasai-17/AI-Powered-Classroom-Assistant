@@ -2,7 +2,7 @@
 
 import unittest
 
-from maths_solver import solve_maths
+from assistant.maths_solver import solve_maths
 
 ANSWERS = {
     "What is 12 x 8?": "**96**", "25+17": "**42**", "100 - 45 =": "**55**", "What is 15 divided by 4?": "**3.75**",

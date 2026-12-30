@@ -1,7 +1,7 @@
-# Run with: python -m unittest test_current_facts
+# Run with: python -m unittest tests.test_current_facts
 import unittest
 
-from current_facts import CANNOT_LOOK_UP, answer_current_fact
+from assistant.current_facts import CANNOT_LOOK_UP, answer_current_fact
 
 KNOWN = {
     "who is current president of india": "Droupadi Murmu",

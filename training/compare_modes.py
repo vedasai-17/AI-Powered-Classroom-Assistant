@@ -1,8 +1,8 @@
 """Prints the answers to 5 held-out questions in all their suitable modes.
 
 Usage:
-    python compare_modes.py
-    python compare_modes.py --model phi2_finetuned_modes
+    python training/compare_modes.py
+    python training/compare_modes.py --model phi2_finetuned_modes
 """
 import argparse
 
@@ -37,7 +37,7 @@ def ask(model, tokenizer, question, mode, max_new_tokens):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", default="phi2_finetuned_modes")
-    parser.add_argument("--data", default="tuning_data_modes.json")
+    parser.add_argument("--data", default="data/tuning_data_modes.json")
     parser.add_argument("--max_new_tokens", type=int, default=300)
     args = parser.parse_args()
 

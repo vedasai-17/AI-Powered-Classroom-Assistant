@@ -1,8 +1,8 @@
 from contextlib import closing
 
 import streamlit as st
-from inference_engine import generate_response  
-from safety import REFUSAL, check_question, is_unsafe_answer
+from assistant.inference_engine import generate_response  
+from assistant.safety import REFUSAL, check_question, is_unsafe_answer
 
 st.set_page_config(page_title="AI Assistant", layout="wide")
 st.title("🧠 Classroom AI Assistant")

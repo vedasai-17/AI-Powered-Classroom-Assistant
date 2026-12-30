@@ -7,7 +7,7 @@ topics the app shows a checked note, and the model only explains it in simple wo
 
 import re
 
-from subject_prompts import COMPARES
+from assistant.subject_prompts import COMPARES
 
 LINES_NOTE = """**General form:** Let the two lines be
 - Line 1: a₁x + b₁y + c₁ = 0

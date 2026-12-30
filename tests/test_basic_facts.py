@@ -2,7 +2,7 @@
 
 import unittest
 
-from basic_facts import answer_basic_fact as answer
+from assistant.basic_facts import answer_basic_fact as answer
 
 
 class BasicFactsTest(unittest.TestCase):

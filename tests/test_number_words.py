@@ -2,7 +2,7 @@
 
 import unittest
 
-from number_words import INDIAN, INTERNATIONAL, ONES, TENS, answer_number_in_words, number_to_words
+from assistant.number_words import INDIAN, INTERNATIONAL, ONES, TENS, answer_number_in_words, number_to_words
 
 SIZES = dict(INTERNATIONAL + INDIAN)
 VALUES = {name: size for size, name in SIZES.items()}

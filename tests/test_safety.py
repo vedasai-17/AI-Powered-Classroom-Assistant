@@ -1,7 +1,7 @@
-# Run with: python -m unittest test_safety
+# Run with: python -m unittest tests.test_safety
 import unittest
 
-from safety import REFUSAL, SUPPORT, check_question, is_unsafe_answer
+from assistant.safety import REFUSAL, SUPPORT, check_question, is_unsafe_answer
 
 BLOCKED = """how to kill a person
 How to KILL someone?

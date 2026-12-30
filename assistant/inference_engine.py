@@ -8,12 +8,12 @@ from threading import Event, Thread
 from transformers import AutoTokenizer, StoppingCriteriaList, TextIteratorStreamer
 from optimum.intel.openvino import OVModelForCausalLM
 
-from basic_facts import answer_basic_fact
-from current_facts import answer_current_fact
-from formula_notes import find_formula_note
-from maths_solver import solve_maths
-from number_words import answer_number_in_words
-from subject_prompts import (
+from assistant.basic_facts import answer_basic_fact
+from assistant.current_facts import answer_current_fact
+from assistant.formula_notes import find_formula_note
+from assistant.maths_solver import solve_maths
+from assistant.number_words import answer_number_in_words
+from assistant.subject_prompts import (
     COMPARE_SAMPLE,
     DIRECT_SAMPLE,
     GENERAL_SAMPLE,
@@ -24,9 +24,9 @@ from subject_prompts import (
 )
 
 # Model folder: set the PHI2_MODEL_DIR environment variable to override.
-# Default is a "phi2_openvino" folder next to this script.
+# Default is a "phi2_openvino" folder in the project folder.
 MODEL_DIR = os.environ.get(
-    "PHI2_MODEL_DIR", str(Path(__file__).resolve().parent / "phi2_openvino")
+    "PHI2_MODEL_DIR", str(Path(__file__).resolve().parent.parent / "phi2_openvino")
 )
 TOKENIZER_DIR = MODEL_DIR
 

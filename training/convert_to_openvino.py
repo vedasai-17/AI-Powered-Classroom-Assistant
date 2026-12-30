@@ -8,8 +8,8 @@ Both compression stages are post-training weight compression (no training needed
 For quantization-aware training, see qat_lora.py (needs a CUDA GPU).
 
 Usage:
-    python convert_to_openvino.py
-    python convert_to_openvino.py --src phi2_finetuned --int4_group_size 128
+    python training/convert_to_openvino.py
+    python training/convert_to_openvino.py --src phi2_finetuned --int4_group_size 128
 """
 import argparse
 import shutil

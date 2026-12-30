@@ -6,8 +6,8 @@ After training, the adapter is merged into the base model so the result is a
 normal Hugging Face model that can be exported to OpenVINO (step 2).
 
 Usage (needs a GPU):
-    python tuning.py
-    python tuning.py --epochs 2 --rank 32
+    python training/tuning.py
+    python training/tuning.py --epochs 2 --rank 32
 """
 import argparse
 import random
@@ -66,7 +66,7 @@ def train_one_epoch(model, examples, optimizer, grad_accum, device):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--base_model", default="microsoft/phi-2")
-    parser.add_argument("--data", default="tuning_data_modes.json")
+    parser.add_argument("--data", default="data/tuning_data_modes.json")
     parser.add_argument("--adapter_dir", default="phi2_lora_modes", help="New folder for the LoRA adapter")
     parser.add_argument("--merged_dir", default="phi2_finetuned_modes", help="New folder for the merged model")
     parser.add_argument("--epochs", type=int, default=3)

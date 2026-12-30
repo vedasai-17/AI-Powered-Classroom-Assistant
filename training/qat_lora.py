@@ -13,7 +13,7 @@ Requirements: a CUDA GPU with ~16 GB memory, `pip install datasets`.
 This is much heavier than convert_to_openvino.py, which does post-training compression on CPU.
 
 Usage:
-    python qat_lora.py --pretrained phi2_finetuned --output_dir qat_output
+    python training/qat_lora.py --pretrained phi2_finetuned --output_dir qat_output
     # the final model is written to qat_output/last (copy it to phi2_openvino to use it in the app)
 """
 import argparse
