@@ -52,6 +52,20 @@ WANTS_DETAIL = re.compile(
     r"\b(?:explain|describe|detail|details|why|discuss|elaborate|difference|compare)\b",
     re.IGNORECASE,
 )
+# Questions that ask for a table, such as "Explain logic gates with truth tables".
+# "Periodic table" is a topic, not a request for a table.
+WANTS_TABLE = re.compile(r"(?<!periodic )\btables?\b|\btabular\b", re.IGNORECASE)
+ONE_TABLE_REQUEST = "Explain it in one or two sentences, then show the table."
+MANY_TABLES_REQUEST = (
+    "Take each type or part one at a time. Explain it in one sentence, then show "
+    "its table."
+)
+TABLE_MAX_NEW_TOKENS = 800
+
+# After this many characters an answer with tables ends with its current table.
+TABLES_LONG_ENOUGH = 1600
+TABLE_END = re.compile(r"\| *\n *\n")
+
 SHORT_REQUEST = "Give only the direct answer in one short sentence."
 SHORT_MAX_NEW_TOKENS = 80
 
@@ -94,9 +108,16 @@ def generate_response(question):
         yield known_answer
         return
 
-    short = wants_short_answer(question)
-    request = SHORT_REQUEST if short else DETAIL_REQUEST
-    answer_start = "" if short else ANSWER_START
+    table = WANTS_TABLE.search(question)
+    short = not table and wants_short_answer(question)
+    if table:
+        many = table.group().lower() == "tables"
+        request = MANY_TABLES_REQUEST if many else ONE_TABLE_REQUEST
+        answer_start, max_new_tokens = "", TABLE_MAX_NEW_TOKENS
+    elif short:
+        request, answer_start, max_new_tokens = SHORT_REQUEST, "", SHORT_MAX_NEW_TOKENS
+    else:
+        request, answer_start, max_new_tokens = DETAIL_REQUEST, ANSWER_START, MAX_NEW_TOKENS
     prompt = PROMPT_TEMPLATE.format(instruction=f"{question}\n\n{request}") + answer_start
     inputs = tokenizer(prompt, return_tensors="pt")
     streamer = TextIteratorStreamer(tokenizer, skip_prompt=True, skip_special_tokens=True)
@@ -108,13 +129,13 @@ def generate_response(question):
 
     generation_kwargs = dict(
         **inputs,
-        max_new_tokens=SHORT_MAX_NEW_TOKENS if short else MAX_NEW_TOKENS,
+        max_new_tokens=max_new_tokens,
         streamer=streamer,
         stopping_criteria=StoppingCriteriaList([is_cancelled]),
     )
 
-    if short:
-        # A fact has one right answer, so always take the most likely word.
+    if short or table:
+        # A fact or a table has one right answer, so always take the most likely word.
         generation_kwargs.update(do_sample=False)
     else:
         generation_kwargs.update(do_sample=True, top_p=0.95, temperature=0.7)
@@ -127,6 +148,8 @@ def generate_response(question):
         pieces = cut_at_stop(streamer)
         if short:
             yield first_line(pieces)
+        elif table:
+            yield from end_with_table(pieces)
         else:
             yield from end_with_line(pieces)
         if CHANGES_WITH_TIME.search(question):
@@ -155,6 +178,19 @@ def end_with_line(pieces, long_enough=LONG_ENOUGH):
             yield piece.split("\n", 1)[0]
             return
         length += len(piece)
+        yield piece
+
+
+def end_with_table(pieces, long_enough=TABLES_LONG_ENOUGH):
+    """Yield text and stop after a complete table once it is long enough."""
+    text = ""
+    for piece in pieces:
+        shown = len(text)
+        text += piece
+        table_end = TABLE_END.search(text, long_enough)
+        if table_end:
+            yield text[shown : table_end.end()]
+            return
         yield piece
 
 
